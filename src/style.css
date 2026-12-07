@@ -233,3 +233,35 @@ canvas:focus-visible {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* Mode and camera choices read as one joined segmented control: shared hairline, no gaps. */
+.release-shell__segment,
+.release-shell__views {
+  gap: 0;
+}
+
+.release-shell__segment button,
+.release-shell__views button {
+  border-radius: 0;
+}
+
+.release-shell__segment button + button,
+.release-shell__views button + button {
+  margin-left: -1px;
+}
+
+.release-shell__segment button:first-child,
+.release-shell__views button:first-child {
+  border-radius: 0.55rem 0 0 0.55rem;
+}
+
+.release-shell__segment button:last-child,
+.release-shell__views button:last-child {
+  border-radius: 0 0.55rem 0.55rem 0;
+}
+
+.release-shell__segment button[aria-pressed="true"],
+.release-shell__views button[aria-pressed="true"] {
+  position: relative;
+  z-index: 1;
+}
