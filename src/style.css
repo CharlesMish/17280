@@ -211,6 +211,20 @@ canvas:focus-visible {
     width: calc(100vw - 1.3rem);
     max-height: 42vh;
     overflow: auto;
+    padding-top: 1.15rem;
+  }
+
+  /* A small grab-handle so the docked panel reads as a bottom sheet. Decorative only. */
+  .release-shell::before {
+    content: "";
+    position: absolute;
+    top: 0.45rem;
+    left: 50%;
+    width: 2.25rem;
+    height: 4px;
+    border-radius: 2px;
+    background: rgb(230 236 244 / 28%);
+    transform: translateX(-50%);
   }
 
   .release-shell__title,
