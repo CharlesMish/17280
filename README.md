@@ -1,16 +1,16 @@
 # 17280
 
-An interactive study of an unsigned two-hand wristwatch with a translucent mist dial, built with
+An interactive study of an unsigned two-hand wristwatch with a smoked blue dial and low-glare sapphire, built with
 Three.js. **17280** is the movement rate: **2.4 Hz / 17,280 vibrations per hour**.
 
 [Open the watch](https://charlesmish.github.io/17280/) ·
-[Compare smoked blue and low-glare sapphire](https://charlesmish.github.io/17280/?dial=smoke&optics=coated) ·
+[Compare the original cool-mist finish](https://charlesmish.github.io/17280/?dial=mist&optics=translucent) ·
 [Inspect the movement](https://charlesmish.github.io/17280/?dial=hidden) ·
 [Study the escapement](https://charlesmish.github.io/17280/?study=balance) ·
 [Close-up studio](https://charlesmish.github.io/17280/?film=balance) ·
 [Explore the exploded view](https://charlesmish.github.io/17280/?view=r1E1Hero&explode=1)
 
-[![Cool-mist dial with restrained sunburst, blue hands and the visible movement beneath](public/renders/17280-mist-dial-preview.png)](https://charlesmish.github.io/17280/)
+[![Smoked dial with low-glare sapphire, blue hands and the visible movement beneath](public/renders/17280-smoke.webp)](https://charlesmish.github.io/17280/)
 
 [Download the 2560 × 1440 PNG](https://charlesmish.github.io/17280/renders/17280-exploded-2560.png)
 — archived exploded rendering of the earlier full-skeleton design, with corrected crystal and ruby optics.
@@ -24,7 +24,7 @@ boundaries of the model.
 
 - Drag to orbit, then scroll or pinch to zoom. **Hero, Front, Wearable and Rear** choose preset cameras. The camera starts still. Select **Orbit** for automatic rotation during playback.
 - Switch between **Assembled** and **Exploded**. In Exploded, select a layer to highlight its parts.
-- **Dial** offers the original cool-mist sunburst, a smoked blue dial and an unobstructed movement inspection view. The continuous dial has no viewing apertures.
+- **Dial** opens on Smoke with low-glare sapphire. It also offers the original cool-mist sunburst and an unobstructed movement inspection view. The continuous dial has no viewing apertures.
 - **Crystal & rubies** includes a low-glare sapphire treatment alongside the original translucent, opaque-ruby and hidden-crystal options. Try **Smoke · 34%** under **Dial** to see the gold barrel through a blue tint. The original 65% mist dial remains the default.
 - Pause motion, reset the view, or use **Space**, **Home**, and **E**. Reduced-motion preferences are respected.
 

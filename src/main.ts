@@ -80,6 +80,9 @@ const startDebug = params.has("debug");
 const frozen = params.has("static");
 const filmingRequested = params.has("film");
 const publicShellRequested = !frozen && !filmingRequested && params.get("shell") !== "0" && !startDebug;
+// Keep recorded films and engineering captures on their original materials.
+const defaultDial: DialMode = publicShellRequested ? "smoke" : "mist";
+const defaultOptics: OpticsMode = publicShellRequested ? "coated" : "translucent";
 const startTime = params.has("t") ? Number(params.get("t")) : null;
 const showStructure = params.get("structure") !== "0";
 const showAssembly = showStructure && params.get("assembly") !== "0";
@@ -279,7 +282,7 @@ if (readout) {
   studio.scene.add(readout.root);
 }
 const continuousDial = readout ? createContinuousDial(readout, renderer,
-  DIAL_MODES.find(mode => mode === params.get("dial")) ?? "mist") : null;
+  DIAL_MODES.find(mode => mode === params.get("dial")) ?? defaultDial) : null;
 // Establish a useful 10:10 assembly phase while leaving normal runtime driven
 // exclusively by the accepted center source. The generalized source zero is
 // only a clocking datum; source deltas and the going-train rate are untouched.
@@ -3784,18 +3787,18 @@ const resizePresentation = () => {
 };
 const optics = createOptics(renderer, studio.scene,
   [enclosure?.materials.sapphire, exterior?.materials.sapphire].filter((m): m is THREE.MeshPhysicalMaterial => Boolean(m)),
-  OPTICS_MODES.find(mode => mode === params.get("optics")) ?? "translucent",
+  OPTICS_MODES.find(mode => mode === params.get("optics")) ?? defaultOptics,
   continuousDial ? [continuousDial.surface] : []);
 const setDialMode = (mode: DialMode): void => {
   if (!DIAL_MODES.includes(mode)) throw new Error(`Unknown dial mode: ${mode}`);
   continuousDial?.setMode(mode);
-  shareParameter("dial", mode === "mist" ? null : mode);
+  shareParameter("dial", mode === defaultDial ? null : mode);
   window.dispatchEvent(new Event("watch-dial-change"));
   requestFilmRender();
 };
 const setOpticsMode = (mode: OpticsMode): void => {
   optics.setMode(mode);
-  shareParameter("optics", mode === "translucent" ? null : mode);
+  shareParameter("optics", mode === defaultOptics ? null : mode);
   window.dispatchEvent(new Event("watch-optics-change"));
   requestFilmRender();
 };

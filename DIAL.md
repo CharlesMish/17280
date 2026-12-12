@@ -1,6 +1,6 @@
-# Cool-mist dial
+# Smoke and cool-mist dials
 
-The default watch uses the selected continuous cool-mist dial: restrained sunburst,
+The public viewer opens with Smoke and low-glare sapphire. Films and engineering captures retain the original cool-mist dial with restrained sunburst,
 65% opacity, no balance/barrel viewing apertures, deeper blued hands, and a complete
 minute graduation. The necessary spindle bore is beneath the hand hub.
 
@@ -9,7 +9,7 @@ The **Dial** control appears in the main viewer and close-up studio. Choose
 The hands and existing chapter markers remain. Switching does not reset the camera,
 mechanical timeline, playback, selected view or crystal/ruby mode.
 
-- Default: `?dial=mist` (the default value is omitted from shared URLs).
+- For the original finish use `?dial=mist&optics=translucent`. Shared URLs omit each viewer’s defaults.
 - **Smoke · 34%** (`?dial=smoke`) uses the same brushed surface with a blue tint and less opacity. Pair it with `?dial=smoke&optics=coated` for a clearer view of the gear train.
 - Inspection: `?dial=hidden`.
 - API: `window.__WATCH__.setDialMode("mist" | "smoke" | "hidden")` and `getDialMode()`.
