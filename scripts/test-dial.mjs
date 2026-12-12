@@ -31,7 +31,7 @@ try{
    else if(data!==original)check('Showing again restores exact pixels',data.image===original.image);
    fs.writeFileSync(path.join(out,`hero-${mode}.png`),Buffer.from(data.image.split(',')[1],'base64'));
   }
-  for(const optics of ['translucent','opaque','hidden'])for(const mode of ['mist','hidden']){
+  for(const optics of ['translucent','coated','opaque','hidden'])for(const mode of ['mist','smoke','hidden']){
    const data=await page.evaluate(({optics,mode})=>{const w=window.__WATCH__;w.setOpticsMode(optics);w.setDialMode(mode);w.setReadoutPose('1200');const before=JSON.stringify(w.physicalPresentationSnapshot()),image=w.capture();return {image,restored:before===JSON.stringify(w.physicalPresentationSnapshot()),dial:w.getDialMode(),optics:w.getOpticsMode()};},{optics,mode});
    check(`${optics}/${mode}: render state restored`,data.restored&&data.dial===mode&&data.optics===optics);
    fs.writeFileSync(path.join(out,`noon-${optics}-${mode}.png`),Buffer.from(data.image.split(',')[1],'base64'));

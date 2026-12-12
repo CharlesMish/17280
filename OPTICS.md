@@ -7,6 +7,7 @@ shareable through `?optics=translucent`, `?optics=opaque` or `?optics=hidden`.
 - **Translucent rubies** (default): renders the complete interior into a linear,
   half-float texture before the sapphire is drawn. Rubies retain their original
   physical material, transmission, attenuation and geometry.
+- **Low glare · sapphire** (`?optics=coated`) preserves the translucent rubies and samples the resolved interior at native resolution. It treats the sapphire as a thin window, with reduced head-on reflections and a cool return from two studio strips at grazing angles. This is a visual approximation. It omits the stock refractive blur and does not simulate thin-film interference. Only the sapphire shader changes.
 - **Opaque rubies**: uses cached reflective material copies with transmission
   disabled, opacity one and alpha blending disabled. Sapphire retains its normal
   stock transmission. Original material assignments restore after each draw.

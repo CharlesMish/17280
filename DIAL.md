@@ -10,8 +10,9 @@ The hands and existing chapter markers remain. Switching does not reset the came
 mechanical timeline, playback, selected view or crystal/ruby mode.
 
 - Default: `?dial=mist` (the default value is omitted from shared URLs).
+- **Smoke · 34%** (`?dial=smoke`) uses the same brushed surface with a blue tint and less opacity. Pair it with `?dial=smoke&optics=coated` for a clearer view of the gear train.
 - Inspection: `?dial=hidden`.
-- API: `window.__WATCH__.setDialMode("mist" | "hidden")` and `getDialMode()`.
+- API: `window.__WATCH__.setDialMode("mist" | "smoke" | "hidden")` and `getDialMode()`.
 - State: `releasePresentationReport().dial`.
 
 The dial belongs to the motion-works/readout layer in the exploded view. Engineering
