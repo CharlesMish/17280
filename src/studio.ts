@@ -31,14 +31,16 @@ export type Studio = {
   camera: THREE.PerspectiveCamera;
   controls: OrbitControls;
   applyView: (name: ViewName) => void;
+  baselineEnvironment: () => THREE.Texture;
 };
 
-export function createStudio(renderer: THREE.WebGLRenderer): Studio {
+export function createStudio(renderer: THREE.WebGLRenderer, deferEnvironment = false): Studio {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0a0a0c);
 
-  const env = createStudioEnvironment(renderer);
-  scene.environment = env;
+  let env: THREE.Texture | undefined;
+  const baselineEnvironment = () => env ??= createStudioEnvironment(renderer);
+  if (!deferEnvironment) scene.environment = baselineEnvironment();
   scene.environmentIntensity = 1.16;
 
   const camera = new THREE.PerspectiveCamera(32, 1, 0.25, 160);
@@ -83,7 +85,7 @@ export function createStudio(renderer: THREE.WebGLRenderer): Studio {
 
   applyView("threeQuarter");
 
-  return { scene, camera, controls, applyView };
+  return { scene, camera, controls, applyView, baselineEnvironment };
 }
 
 /**

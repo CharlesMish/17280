@@ -100,7 +100,7 @@ export type FinishLayer = {
   materials: FinishMaterials;
   apply: () => void;
   revert: () => void;
-  setStudio: (mode: "showcase" | "truth" | "off") => void;
+  setStudio: (mode: "showcase" | "truth" | "off", customEnvironment?: boolean) => void;
   setTone: (name: ToneName, exposure: number) => void;
   setBench: (on: boolean) => void;
   setDirectionDebug: (on: boolean) => void;
@@ -171,6 +171,7 @@ export function createFinishLayer(opts: {
   assembly: MovementAssembly | null;
   assemblyMaterials: AssemblyMaterials | null;
   pre5dComparison?: boolean;
+  baselineEnvironment?: () => THREE.Texture;
 }): FinishLayer {
   const finish = createFinishMaterials();
   const assignments: Assign[] = [];
@@ -186,8 +187,10 @@ export function createFinishLayer(opts: {
     if (c instanceof THREE.Light) baselineLights.push({ light: c, intensity: c.intensity });
   });
 
-  const showcaseEnv = createShowcaseEnvironment(opts.renderer, opts.pre5dComparison);
-  const truthEnv = createTruthEnvironment(opts.renderer);
+  // A release view installs its own environment. Defer all other room
+  // captures until a diagnostic or an older finish actually needs one.
+  let showcaseEnv: THREE.Texture | undefined;
+  let truthEnv: THREE.Texture | undefined;
   const showcaseLights = createShowcaseLights(opts.pre5dComparison);
   const truthLights = createTruthLights();
   showcaseLights.visible = false;
@@ -342,14 +345,16 @@ export function createFinishLayer(opts: {
     dirMats.length = 0;
   };
 
-  const setStudio = (mode: "showcase" | "truth" | "off"): void => {
+  const setStudio = (mode: "showcase" | "truth" | "off", customEnvironment = false): void => {
     showcaseLights.visible = mode === "showcase";
     truthLights.visible = mode === "truth";
     for (const b of baselineLights) {
       b.light.intensity = mode === "off" ? b.intensity : 0;
     }
     if (mode === "showcase") {
-      opts.scene.environment = showcaseEnv;
+      if (!customEnvironment) {
+        opts.scene.environment = showcaseEnv ??= createShowcaseEnvironment(opts.renderer, opts.pre5dComparison);
+      }
       opts.scene.environmentIntensity = opts.pre5dComparison ? 1.16 : 1.16;
       opts.scene.background = new THREE.Color(opts.pre5dComparison ? 0x0b0c0f : 0x17191d);
       applyTone(
@@ -358,12 +363,12 @@ export function createFinishLayer(opts: {
         opts.pre5dComparison ? PRE5D_SHOWCASE_EXPOSURE : SHOWCASE_EXPOSURE,
       );
     } else if (mode === "truth") {
-      opts.scene.environment = truthEnv;
+      opts.scene.environment = truthEnv ??= createTruthEnvironment(opts.renderer);
       opts.scene.environmentIntensity = 1.05;
       opts.scene.background = new THREE.Color(0x9aa0a6);
       applyTone(opts.renderer, "neutral", TRUTH_EXPOSURE);
     } else {
-      opts.scene.environment = baselineEnv;
+      opts.scene.environment = baselineEnv ?? opts.baselineEnvironment?.() ?? null;
       opts.scene.environmentIntensity = baselineEnvI;
       opts.scene.background = baselineBg;
       opts.renderer.toneMapping = baselineTone;

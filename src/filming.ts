@@ -1,3 +1,4 @@
+import { shareParameter } from "./share";
 import "./filming.css";
 import { createOpticsControls } from "./opticsControls";
 import { createDialControls } from "./dialControls";
@@ -161,9 +162,7 @@ export function createFilming(watch: Watch, initialId: string, captureOnly: bool
     button.textContent = shot.label;
     button.addEventListener("click", () => {
       setFrame(shot.id, 0);
-      const url = new URL(window.location.href);
-      url.searchParams.set("film", shot.id);
-      window.history.replaceState(null, "", url);
+      shareParameter("film", shot.id);
     });
     buttons.set(shot.id, button);
     panel.querySelector(".film-panel__shots")!.append(button);

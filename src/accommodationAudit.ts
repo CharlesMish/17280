@@ -10,7 +10,7 @@ import {
   ACC_EPS,
   containsConvex,
   minBoundaryDistance,
-  verticesOutside,
+  makeConvexTester,
 } from "./accommodationMath";
 
 export function auditPackaging(plan: AccommodationPlan): {
@@ -55,6 +55,7 @@ export type CorridorAudit = {
   exteriorTerminal: { point: { x: number; y: number; z: number }; normal: { x: number; y: number; z: number } };
   movementTerminal: { point: { x: number; y: number; z: number }; normal: { x: number; y: number; z: number } };
   samples: number;
+  outside: number;
   nearest: string;
   minSideBodyClearance: number;
   intrusionCount: number;
@@ -79,6 +80,8 @@ export function auditFiniteCorridor(
   const r = cor.radius;
   const axisLen = x0 - x1;
   const v = new THREE.Vector3();
+  const inHull = makeConvexTester(plan.sampledSweptContour);
+  let outside = 0;
   let samples = 0;
   let nearest = "?";
   let minSide = Infinity;
@@ -91,6 +94,7 @@ export function auditFiniteCorridor(
     for (let i = 0; i < pos.count; i++) {
       v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
       samples += 1;
+      if (!inHull(v)) outside++;
       const s = x0 - v.x;
       if (s <= 0 || s >= axisLen) continue;
       const radial = Math.hypot(v.y - y0, v.z - z0);
@@ -121,6 +125,7 @@ export function auditFiniteCorridor(
       normal: { x: -1, y: 0, z: 0 },
     },
     samples,
+    outside,
     nearest,
     minSideBodyClearance: minSide,
     intrusionCount,
@@ -133,8 +138,4 @@ export function auditFiniteCorridor(
     openingNote:
       "Intentional +X window is excluded from baseline wall audit. Residual crown-tube wall thickness is not a 3A.1 authority claim.",
   };
-}
-
-export function sweepContainment(points: Vec2[], hull: Vec2[]): { outside: number; total: number } {
-  return { outside: verticesOutside(points, hull), total: points.length };
 }

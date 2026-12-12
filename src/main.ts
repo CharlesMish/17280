@@ -1,3 +1,4 @@
+import { shareParameter } from "./share";
 import "./style.css";
 import * as THREE from "three";
 import { createMaterials } from "./materials";
@@ -66,6 +67,7 @@ import { createOptics, OPTICS_MODES, type OpticsMode } from "./optics";
 import { createOpticsControls } from "./opticsControls";
 import { createContinuousDial, DIAL_MODES, type DialMode } from "./continuousDial";
 import { createDialControls } from "./dialControls";
+import { createBeatStudy } from "./beatStudy";
 
 const params = new URLSearchParams(window.location.search);
 const requestedExplode = params.has("explode");
@@ -93,7 +95,7 @@ let viewReadoutPose: ReturnType<typeof parseReadoutPose> | null = null;
 const startReadoutConcept = params.get("readoutConcept");
 const phase5dBaselineComparison = params.has("phase5dBaseline");
 let refinementStage: RefinementStage = phase5dBaselineComparison ? "baseline"
-  : REFINEMENT_STAGES.find(stage => stage === params.get("refinement")) ?? "graphite-finish";
+  : REFINEMENT_STAGES.find(stage => stage === params.get("refinement")) ?? (publicShellRequested ? "graphite-window" : "graphite-finish");
 let refinement: ReturnType<typeof createRefinement> | null = null;
 const refinementIor = [1, 1.46, 1.77].includes(Number(params.get("sapphireIor"))) ? Number(params.get("sapphireIor")) : undefined;
 const refinementOptics = {
@@ -134,7 +136,7 @@ if (!app) {
 app.appendChild(renderer.domElement);
 document.documentElement.classList.add("webgl-ready");
 
-const studio = createStudio(renderer);
+const studio = createStudio(renderer, showFinish);
 const materials = createMaterials();
 const movement = createMovement(materials);
 const debug = createDebugOverlay(movement);
@@ -162,11 +164,12 @@ const finish = showFinish
       assembly,
       assemblyMaterials: assembly?.materials ?? null,
       pre5dComparison: phase5dBaselineComparison,
+      baselineEnvironment: studio.baselineEnvironment,
     })
   : null;
 if (finish) {
   finish.apply();
-  finish.setStudio("showcase");
+  finish.setStudio("showcase", !startSilhouette);
 }
 const accommodation =
   showAccommodation && structure
@@ -315,6 +318,7 @@ const requiredObject = (root: THREE.Object3D, name: string): THREE.Object3D => {
   return object;
 };
 
+let studyCover: THREE.Object3D[] = [];
 const explodedStudy =
   structure && assembly && accommodation && display && enclosure && exterior && readout && displayDrive
     ? (() => {
@@ -402,6 +406,10 @@ const explodedStudy =
             safeWhy: "final rear optical owner moves as one unchanged boundary manifold with no sapphire topology or material change",
           },
         ];
+        // Share ownership with the exploded view. A close study temporarily
+        // removes the upper layers without relocating any movement parts.
+        const lifted = new Set(["front-sapphire", "rear-sapphire", "upper-exterior", "display", "upper-works"]);
+        studyCover = layers.filter(layer => lifted.has(layer.id)).flatMap(layer => layer.objects);
         return createExplodedStudy(layers);
       })()
     : null;
@@ -481,7 +489,14 @@ let silhouetteOn = false;
 let auditOn = false;
 let debugOn = startDebug;
 let currentViewName = startView;
+let redrawNeeded = true;
+const invalidate = (): void => { redrawNeeded = true; };
+studio.controls.addEventListener("change", invalidate);
 let releaseShell: ReleaseShell | null = null;
+let beatStudy: ReturnType<typeof createBeatStudy> | undefined;
+let studyReturnView: ReleaseViewId = "hero";
+let orbitEnabled = !publicShellRequested;
+if (publicShellRequested) studio.controls.autoRotate = false;
 let reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 type Phase5dCProfile =
   | "presentSettled"
@@ -683,7 +698,8 @@ const applyR1Camera = (name: R1ViewName): void => {
   if (publicShellRequested && refinementStage !== "baseline") {
     // Fit the authored horizontal composition into the actual canvas aspect.
     // Mobile gives the watch its own space above the controls.
-    const fit = Math.max(1, (960 / 760) / studio.camera.aspect);
+    const compact = name === "r1FinalHero" || name === "r1FrontElevation" || name === "r1RearExhibition";
+    const fit = Math.max(1, (compact ? 0.96 : 960 / 760) / studio.camera.aspect);
     studio.camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(view.fov / 2)) * fit));
     if (name === "r1WearableProof") studio.camera.fov *= 0.97;
     if (name === "r1E1Hero") studio.camera.fov *= 1.12;
@@ -2887,11 +2903,16 @@ const applyJointPresentation = (name: string): void => {
 };
 
 const applyAnyView = (name: string): void => {
+  invalidate();
+  if (beatStudy?.active()) {
+    beatStudy.leave();
+    studio.controls.autoRotate = orbitEnabled && !playbackPaused;
+  }
   continuousDial?.setProduct((R1_VIEWS.has(name) && name !== "r1FinishRake") || name.startsWith("present"));
   explodedStudy?.select(null);
   releaseShell?.setSelectedLayer(null);
   refinement?.restore();
-  if (!isAnnexE1View(name) && explodedStudy?.value() !== 0) {
+  if (!isAnnexE1View(name) && (explodeAnimation !== null || explodedStudy?.value() !== 0)) {
     if (explodeAnimation !== null) cancelAnimationFrame(explodeAnimation);
     explodeAnimation = null;
     explodeAmount = 0;
@@ -2992,6 +3013,7 @@ const applyAnyView = (name: string): void => {
     const readoutTruth = READOUT_TRUTH_VIEWS.has(name as ReadoutViewName);
     finish.setStudio(
       truthViews.has(name) || accTruth || dispTruth || encTruth || extTruth || readoutTruth ? "truth" : "showcase",
+      R1_VIEWS.has(name) && refinementStage !== "baseline" && !!(exterior && readout && strap && accommodation && enclosure),
     );
     if (finish.applied()) finish.apply();
     if (!phase5dBaselineComparison && (extShow || name === "r1FinishRake")) {
@@ -3089,7 +3111,7 @@ const applyAnyView = (name: string): void => {
       const headsOnly =
         name === "presentHero" ||
         name === "presentThreeQuarter" ||
-        name === "r1FinalHero" ||
+        (name === "r1FinalHero" && refinementStage !== "graphite-window") ||
         name === "r1FrontThreeQuarter" ||
         isAnnexE1View(name);
       strap.root.traverse((object) => {
@@ -3289,6 +3311,7 @@ const applyAnyView = (name: string): void => {
 };
 
 const setExplode = (input: number): void => {
+  invalidate();
   if (!explodedStudy) return;
   if (explodeAnimation !== null) cancelAnimationFrame(explodeAnimation);
   explodeAnimation = null;
@@ -3300,6 +3323,7 @@ const setExplode = (input: number): void => {
 };
 
 const animateExplode = (input: number, durationMs = 1100): void => {
+  invalidate();
   if (!explodedStudy) return;
   if (explodeAnimation !== null) cancelAnimationFrame(explodeAnimation);
   if (!isAnnexE1View(currentViewName)) applyAnyView("presentExploded");
@@ -3319,6 +3343,7 @@ const animateExplode = (input: number, durationMs = 1100): void => {
     const t = THREE.MathUtils.clamp((now - started) / duration, 0, 1);
     const eased = t * t * (3 - 2 * t);
     const value = THREE.MathUtils.lerp(from, target, eased);
+    invalidate();
     explodeAmount = value;
     explodedStudy.set(value);
     if (t < 1) explodeAnimation = requestAnimationFrame(tick);
@@ -3731,14 +3756,18 @@ const setSilhouette = (on: boolean): void => {
 };
 
 const resizePresentation = () => {
+  invalidate();
   resizeRenderer(renderer, studio.camera);
   renderer.domElement.style.marginLeft = "0px";
   if (publicShellRequested && refinementStage !== "baseline") {
-    const mobile = window.innerWidth <= 700;
-    const width = mobile ? window.innerWidth : window.innerWidth - 352;
-    const height = mobile ? Math.floor(window.innerHeight * 0.56) : window.innerHeight;
+    const mobile = window.matchMedia("(max-width: 700px) and (orientation: portrait)").matches;
+    const sidebar = mobile ? 0 : Math.min(352, Math.floor(window.innerWidth * .46));
+    const width = window.innerWidth - sidebar;
+    const height = mobile ? Math.floor(window.innerHeight * 0.54) : window.innerHeight;
+    document.body.style.setProperty("--watch-top", height + "px");
+    document.body.style.setProperty("--watch-sidebar", sidebar + "px");
     renderer.setSize(width, height);
-    renderer.domElement.style.marginLeft = mobile ? "0px" : "352px";
+    renderer.domElement.style.marginLeft = sidebar + "px";
     studio.camera.aspect = width / height;
     studio.camera.updateProjectionMatrix();
   }
@@ -3750,19 +3779,13 @@ const optics = createOptics(renderer, studio.scene,
 const setDialMode = (mode: DialMode): void => {
   if (!DIAL_MODES.includes(mode)) throw new Error(`Unknown dial mode: ${mode}`);
   continuousDial?.setMode(mode);
-  const url = new URL(window.location.href);
-  if (mode === "mist") url.searchParams.delete("dial");
-  else url.searchParams.set("dial", mode);
-  window.history.replaceState(null, "", url);
+  shareParameter("dial", mode === "mist" ? null : mode);
   window.dispatchEvent(new Event("watch-dial-change"));
   requestFilmRender();
 };
 const setOpticsMode = (mode: OpticsMode): void => {
   optics.setMode(mode);
-  const url = new URL(window.location.href);
-  if (mode === "translucent") url.searchParams.delete("optics");
-  else url.searchParams.set("optics", mode);
-  window.history.replaceState(null, "", url);
+  shareParameter("optics", mode === "translucent" ? null : mode);
   window.dispatchEvent(new Event("watch-optics-change"));
   requestFilmRender();
 };
@@ -3783,7 +3806,7 @@ if (!frozen && !filmingRequested && params.get("shell") !== "0" && explodedStudy
     initialPaused: reducedMotion,
     initialView: lastPublicView,
     layers: explodedStudy.report().layers.map(({ id, label }) => ({ id, label })),
-    onSelectLayer: (id) => { explodedStudy.select(id); releaseShell?.setSelectedLayer(explodedStudy.selection()); },
+    onSelectLayer: (id) => { invalidate(); explodedStudy.select(id); releaseShell?.setSelectedLayer(explodedStudy.selection()); },
     onSetView: (view) => {
       lastPublicView = view;
       applyAnyView(PUBLIC_VIEW_CAMERAS[view]);
@@ -3802,6 +3825,17 @@ if (!frozen && !filmingRequested && params.get("shell") !== "0" && explodedStudy
       if (reduce) setExplode(0);
       else animateExplode(0);
     },
+    onSetOrbit: (enabled) => {
+      orbitEnabled = enabled;
+      studio.controls.autoRotate = enabled && !playbackPaused && !beatStudy?.active();
+      invalidate();
+    },
+    onEscape: () => {
+      if (!beatStudy?.active()) return false;
+      applyAnyView(PUBLIC_VIEW_CAMERAS[studyReturnView]);
+      renderer.domElement.focus({ preventScroll: true });
+      return true;
+    },
     onSetPaused: (paused) => {
       setPlaybackPaused(paused);
     },
@@ -3818,9 +3852,9 @@ if (!frozen && !filmingRequested && params.get("shell") !== "0" && explodedStudy
 }
 
 if (releaseShell) {
-  const shell = document.querySelector(".release-shell")!;
-  if (continuousDial) shell.insertBefore(createDialControls(() => continuousDial.mode(), setDialMode), shell.querySelector(".release-shell__instructions"));
-  shell.insertBefore(createOpticsControls(optics.mode, setOpticsMode), shell.querySelector(".release-shell__instructions"));
+  const shell = document.querySelector<HTMLElement>(".release-shell")!;
+  if (continuousDial) shell.insertBefore(createDialControls(() => continuousDial.mode(), setDialMode), shell.querySelector(".release-shell__actions"));
+  shell.insertBefore(createOpticsControls(optics.mode, setOpticsMode), shell.querySelector(".release-shell__actions"));
 }
 
 const toggleDebug = (): void => {
@@ -3878,31 +3912,62 @@ window.addEventListener("keydown", (event) => {
 
 window.addEventListener("resize", () => {
   resizePresentation();
-  if (publicShellRequested && R1_VIEWS.has(currentViewName)) applyR1Camera(currentViewName as R1ViewName);
+  if (beatStudy?.active()) beatStudy.frame();
+  else if (publicShellRequested && R1_VIEWS.has(currentViewName)) applyR1Camera(currentViewName as R1ViewName);
 });
 
 const clock = new THREE.Clock();
 let timeOverride: number | null = startTime;
 let playbackPaused = frozen || reducedMotion;
-let pausedTimelineSeconds = 0;
-let pausedWallSeconds = 0;
+let anchorTime = 0;
+let anchorWall = 0;
+let playbackRate = 1;
 
 const currentKinematicTime = (): number => {
   if (timeOverride !== null) return timeOverride;
   if (frozen) return 0;
-  if (playbackPaused) return pausedTimelineSeconds;
-  return clock.getElapsedTime() - pausedWallSeconds;
+  if (playbackPaused) return anchorTime;
+  return anchorTime + (clock.getElapsedTime() - anchorWall) * playbackRate;
 };
 
 const setPlaybackPaused = (paused: boolean): void => {
   if (paused === playbackPaused) return;
-  const wall = clock.getElapsedTime();
-  if (paused) pausedTimelineSeconds = wall - pausedWallSeconds;
-  else pausedWallSeconds = wall - pausedTimelineSeconds;
+  // Re-anchor before changing transport so speed changes and pauses
+  // never snap the balance or reset the gear train.
+  anchorTime = currentKinematicTime();
+  anchorWall = clock.getElapsedTime();
+  if (!paused && beatStudy?.active()) timeOverride = null;
+  invalidate();
   playbackPaused = paused;
-  studio.controls.autoRotate = !paused && !frozen && !reducedMotion;
+  studio.controls.autoRotate = !paused && !frozen && orbitEnabled && !beatStudy?.active()
+    && (publicShellRequested || !reducedMotion);
   releaseShell?.setPaused(paused);
 };
+
+if (publicShellRequested && releaseShell) {
+  beatStudy = createBeatStudy({
+    shell: document.querySelector<HTMLElement>(".release-shell")!,
+    studio, positions: movement.layout.positions, cover: studyCover, invalidate,
+    open: () => {
+      studyReturnView = lastPublicView;
+      applyAnyView("r1FinalHero");
+    },
+    close: () => applyAnyView(PUBLIC_VIEW_CAMERAS[studyReturnView]),
+    now: currentKinematicTime,
+    setSpeed: (rate) => {
+      anchorTime = currentKinematicTime();
+      anchorWall = clock.getElapsedTime();
+      playbackRate = rate;
+    },
+    seek: (time) => {
+      setPlaybackPaused(true);
+      timeOverride = null;
+      anchorTime = time;
+      invalidate();
+    },
+  });
+  beatStudy.start(params.get("study"));
+}
 
 const releasePresentationReport = () => ({
   annex: "R1",
@@ -3969,6 +4034,8 @@ const releasePresentationReport = () => ({
     reducedMotion,
     shellEnabled: releaseShell !== null,
     publicView: lastPublicView,
+    study: beatStudy?.active() ?? null,
+    playbackRate,
   },
 });
 
@@ -4019,6 +4086,7 @@ const applyReadoutPresentationForRender = (
 
 const renderAt = (time: number): void => {
   updateKinematics(time);
+  beatStudy?.draw(time);
   const presentationToken = applyReadoutPresentationForRender(time);
   studio.controls.update();
   try { optics.render(studio.camera); }
@@ -4026,12 +4094,19 @@ const renderAt = (time: number): void => {
 };
 
 function frame(): void {
-  renderAt(currentKinematicTime());
+  // A paused watch has no moving parts. Drain orbit damping, then leave
+  // the preserved drawing buffer untouched until something really changes.
+  if (publicShellRequested && playbackPaused && !redrawNeeded) studio.controls.update();
+  if (!publicShellRequested || !playbackPaused || redrawNeeded) {
+    redrawNeeded = false;
+    renderAt(currentKinematicTime());
+  }
   if (!filmingRequested) requestAnimationFrame(frame);
 }
 
 let filmRenderPending = false;
 const requestFilmRender = (): void => {
+  invalidate();
   // A paused film is a still frame. Coalesce camera/time changes into one draw;
   // offline film frames are rendered explicitly by capture().
   if (!filmingRequested || frozen || filmRenderPending) return;
@@ -4880,6 +4955,7 @@ window.__WATCH__ = {
     applyAnyView(currentViewName);
   },
   selectLayer: (id) => {
+    invalidate();
     explodedStudy?.select(id);
     releaseShell?.setSelectedLayer(explodedStudy?.selection() ?? null);
   },
@@ -4898,6 +4974,7 @@ window.__WATCH__ = {
   structureReport: () => (structure ? structure.report() : null),
   assemblyReport: () => (assembly ? assembly.report() : null),
   setTone: (name, exposure) => {
+    invalidate();
     if (finish) finish.setTone(name, exposure);
   },
   accommodationReport: () => (accommodation ? accommodation.report() : null),
@@ -4995,12 +5072,14 @@ window.__WATCH__ = {
     return rows;
   },
   setReadoutPose: (spec: string | null) => {
+    invalidate();
     if (!readout) return;
     requestedReadoutPose = spec === null ? null : parseReadoutPose(spec);
     const pose = activeReadoutPose();
     if (pose) readout.setPose(pose.hours, pose.minutes, pose.id);
   },
   clearReadoutPose: () => {
+    invalidate();
     requestedReadoutPose = null;
     const pose = activeReadoutPose();
     if (pose && readout) readout.setPose(pose.hours, pose.minutes, pose.id);

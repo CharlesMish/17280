@@ -4,12 +4,11 @@ import type { DisplayPlan } from "./displayPlan";
 import type { AccommodationPlan } from "./accommodationPlan";
 import { isCalibreAuthorityMesh } from "./accommodationPlan";
 import { ACC_PHASES } from "./accommodationSpec";
-import { ACC_EPS, containsConvex, minBoundaryDistance, pointInConvex, pointToPolygonBoundary } from "./accommodationMath";
+import { ACC_EPS, containsConvex, makeConvexTester, minBoundaryDistance, pointInConvex, pointToPolygonBoundary } from "./accommodationMath";
 import {
   corridorClearance2d,
   displayObstacleZ,
   inFrontFootprint,
-  inRearFootprint,
   type EnclosurePlan,
 } from "./enclosurePlan";
 import { ENC } from "./enclosureSpec";
@@ -123,6 +122,7 @@ export function auditRearClearance(
   const roots = [movement.root, structureRoot];
   if (assemblyRoot) roots.push(assemblyRoot);
   const v = new THREE.Vector3();
+  const inFootprint = makeConvexTester(enc.rear.footprint);
   let minObs = Infinity;
   let xy = { x: 0, y: 0 };
   let limiting = "?";
@@ -140,7 +140,7 @@ export function auditRearClearance(
         const name = familyName(obj);
         for (let i = 0; i < pos.count; i++) {
           v.fromBufferAttribute(pos, i).applyMatrix4(obj.matrixWorld);
-          if (!inRearFootprint(enc, { x: v.x, y: v.y })) continue;
+          if (!inFootprint(v)) continue;
           samples += 1;
           if (v.z < minObs) {
             minObs = v.z;
