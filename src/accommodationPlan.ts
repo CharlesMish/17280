@@ -10,7 +10,6 @@ import {
   offsetConvexExact,
   outwardNormal,
   rightmostHorizontalHit,
-  uniqueXy,
 } from "./accommodationMath";
 
 export type SweepMeta = {
@@ -187,18 +186,40 @@ function expandMesh(box: BoxExtent, mesh: THREE.Mesh, name: string): void {
   }
 }
 
-function collectProjected(root: THREE.Object3D, out: Vec2[], meshes: Set<THREE.Mesh>): void {
-  root.traverse((obj) => {
-    if (!isCalibreAuthorityMesh(obj)) return;
-    const pos = obj.geometry.getAttribute("position");
-    if (!pos) return;
-    obj.updateWorldMatrix(true, false);
-    meshes.add(obj);
-    for (let i = 0; i < pos.count; i++) {
-      _v.fromBufferAttribute(pos, i).applyMatrix4(obj.matrixWorld);
-      out.push({ x: _v.x, y: _v.y });
-    }
-  });
+// Retain only the first representative of each projection, exactly as in
+// uniqueXy(). The original all-phase array held millions of temporary objects.
+// The independent corridor pass below still checks every vertex against the hull.
+function makeProjectionCollector() {
+  const unique: Vec2[] = [];
+  const keys = new Set<string>();
+  const previous = new Map<THREE.Mesh, {
+    matrix: THREE.Matrix4;
+    position: THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
+    version: number;
+  }>();
+  let total = 0;
+  const collect = (root: THREE.Object3D) => {
+    root.traverse(obj => {
+      if (!isCalibreAuthorityMesh(obj)) return;
+      const pos = obj.geometry.getAttribute("position");
+      if (!pos) return;
+      total += pos.count;
+      const seen = previous.get(obj);
+      const version = "data" in pos ? pos.data.version : pos.version;
+      // Stationary parts recur in all ten phases. Deforming positions
+      // (including the spring) advance their version even on a fixed arbor.
+      if (seen?.position === pos && seen.version === version && seen.matrix.equals(obj.matrixWorld)) return;
+      previous.set(obj, { matrix: obj.matrixWorld.clone(), position: pos, version });
+      for (let i = 0; i < pos.count; i++) {
+        _v.fromBufferAttribute(pos, i).applyMatrix4(obj.matrixWorld);
+        const key = `${_v.x.toFixed(8)},${_v.y.toFixed(8)}`;
+        if (keys.has(key)) continue;
+        keys.add(key);
+        unique.push({ x: _v.x, y: _v.y });
+      }
+    });
+  };
+  return { collect, unique, count: () => total, meshes: () => previous.size };
 }
 
 function walkBox(root: THREE.Object3D, box: BoxExtent): void {
@@ -215,7 +236,7 @@ export function measureCalibre(
 ): {
   staticBox: BoxExtent;
   sweptBox: BoxExtent;
-  xySamples: Vec2[];
+  hull: Vec2[];
   sweep: SweepMeta;
 } {
   const includedRoots = [movement.root, structureRoot];
@@ -229,26 +250,24 @@ export function measureCalibre(
   }
 
   const sweptBox = emptyBox();
-  const xySamples: Vec2[] = [];
-  const meshes = new Set<THREE.Mesh>();
+  const projection = makeProjectionCollector();
   const saved = 0;
   for (const phase of ACC_PHASES) {
     movement.update(phase.t);
     for (const r of includedRoots) {
       r.updateWorldMatrix(true, true);
       walkBox(r, sweptBox);
-      collectProjected(r, xySamples, meshes);
+      projection.collect(r);
     }
   }
   movement.update(saved);
   for (const r of includedRoots) r.updateWorldMatrix(true, true);
 
-  const unique = uniqueXy(xySamples);
-  const hull = convexHull(unique);
+  const hull = convexHull(projection.unique);
   return {
     staticBox,
     sweptBox,
-    xySamples,
+    hull,
     sweep: {
       phases: ACC_PHASES,
       includedRoots: includedNames,
@@ -258,9 +277,9 @@ export function measureCalibre(
         "frozen bearing/fastener assembly (assembly.root minus audit lights)",
       ],
       excludedCategories: SWEEP_EXCLUDED,
-      meshCount: meshes.size,
-      projectedVertices: xySamples.length,
-      uniqueProjected: unique.length,
+      meshCount: projection.meshes(),
+      projectedVertices: projection.count(),
+      uniqueProjected: projection.unique.length,
       hullCount: hull.length,
       matricesUpdatedBeforeCollect: true,
       authoritySmoothing: "none",
@@ -334,9 +353,9 @@ function pickContacts(plan: StructuralPlan): HolderContact[] {
 export function createAccommodationPlan(
   _layout: Layout,
   structure: StructuralPlan,
-  measure: { staticBox: BoxExtent; sweptBox: BoxExtent; xySamples: Vec2[]; sweep: SweepMeta },
+  measure: ReturnType<typeof measureCalibre>,
 ): AccommodationPlan {
-  const sampledSweptContour = convexHull(uniqueXy(measure.xySamples));
+  const sampledSweptContour = measure.hull;
   const requiredClearanceContour = offsetConvexExact(sampledSweptContour, ACC.radialClearance);
   const cavityContour = requiredClearanceContour;
   const outerWall = offsetConvexExact(cavityContour, ACC.wall);
