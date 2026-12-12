@@ -31,7 +31,7 @@ try{
    else if(data!==original)check('Showing again restores exact pixels',data.image===original.image);
    fs.writeFileSync(path.join(out,`hero-${mode}.png`),Buffer.from(data.image.split(',')[1],'base64'));
   }
-  for(const optics of ['translucent','opaque','hidden'])for(const mode of ['mist','hidden']){
+  for(const optics of ['translucent','coated','opaque','hidden'])for(const mode of ['mist','smoke','hidden']){
    const data=await page.evaluate(({optics,mode})=>{const w=window.__WATCH__;w.setOpticsMode(optics);w.setDialMode(mode);w.setReadoutPose('1200');const before=JSON.stringify(w.physicalPresentationSnapshot()),image=w.capture();return {image,restored:before===JSON.stringify(w.physicalPresentationSnapshot()),dial:w.getDialMode(),optics:w.getOpticsMode()};},{optics,mode});
    check(`${optics}/${mode}: render state restored`,data.restored&&data.dial===mode&&data.optics===optics);
    fs.writeFileSync(path.join(out,`noon-${optics}-${mode}.png`),Buffer.from(data.image.split(',')[1],'base64'));
@@ -49,7 +49,19 @@ try{
   await page.evaluate(()=>{window.__WATCH__.setPlaybackPaused(true);window.__WATCH__.setTime(.104);window.__WATCH_FILM__?.pause();});
   check('Hidden URL initializes API and control',await page.inputValue('select[aria-label="Dial"]')==='hidden'&&await page.evaluate(()=>window.__WATCH__.getDialMode()==='hidden'));
   await page.selectOption('select[aria-label="Dial"]','mist');
-  check('Control shows dial and cleans default URL',await page.evaluate(()=>window.__WATCH__.getDialMode()==='mist'&&!new URL(location.href).searchParams.has('dial')));
+  const isPublic = part !== 'film';
+  check('Mist link respects the viewer default',new URL(page.url()).searchParams.get('dial')===(isPublic?'mist':null));
+  if(isPublic){
+   check('Public viewer opens with low glare',await page.evaluate(()=>window.__WATCH__.getOpticsMode()==='coated'));
+   await page.selectOption('select[aria-label="Crystal & rubies"]','translucent');
+   check('Original optics are shareable',new URL(page.url()).searchParams.get('optics')==='translucent');
+   await page.selectOption('select[aria-label="Crystal & rubies"]','coated');
+   await page.selectOption('select[aria-label="Dial"]','smoke');
+   check('Default pair cleans the public URL',!['dial','optics'].some(key=>new URL(page.url()).searchParams.has(key)));
+   await page.reload();
+   await page.waitForFunction(()=>!!window.__WATCH__);
+   check('Clean link opens Smoke and low glare',await page.evaluate(()=>window.__WATCH__.getDialMode()==='smoke'&&window.__WATCH__.getOpticsMode()==='coated'));
+  }
   await page.evaluate(()=>window.__WATCH__.setDialMode('hidden'));
   check('API updates control and shareable URL',await page.inputValue('select[aria-label="Dial"]')==='hidden'&&new URL(page.url()).searchParams.get('dial')==='hidden');
   await page.selectOption('select[aria-label="Crystal & rubies"]','hidden');

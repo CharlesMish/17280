@@ -1,7 +1,7 @@
 import * as T from "three";
 import type { ReadoutLayer } from "./readout";
 
-export const DIAL_MODES = ["mist", "hidden"] as const;
+export const DIAL_MODES = ["mist", "smoke", "hidden"] as const;
 export type DialMode = typeof DIAL_MODES[number];
 
 /** Selected continuous dial: cool mist, restrained radial brushing, 65% opacity. */
@@ -52,8 +52,15 @@ export function createContinuousDial(readout: ReadoutLayer, renderer: T.WebGLRen
  }
  readout.root.add(root);
  let mode=initialMode,product=true;
- const sync=()=>{root.visible=product&&mode==="mist";};
+ const sync=()=>{
+  root.visible=product&&mode!=="hidden";
+  const smoke=mode==="smoke";
+  face.opacity=side.opacity=smoke ? .34 : .65;
+  face.color.setHex(smoke?0x9db7d8:0xffffff);
+  side.color.setHex(smoke?0x6e8eaf:0xbcc9d6);
+ };
  const applyReadoutFinish=()=>{
+  sync();
   const m=readout.materials;
   for(const key of ["hourFace","minuteFace","hubCap"] as const){m[key].color.setHex(0x163c78);m[key].metalness=.92;m[key].roughness=.23;}
   for(const key of ["hourEdge","minuteEdge"] as const){m[key].color.setHex(0x7890b1);m[key].metalness=.95;m[key].roughness=.12;}
@@ -63,6 +70,6 @@ export function createContinuousDial(readout: ReadoutLayer, renderer: T.WebGLRen
  return {root,surface,applyReadoutFinish,mode:()=>mode,
   setMode(next:DialMode){if(!DIAL_MODES.includes(next))throw new Error(`Unknown dial mode: ${next}`);mode=next;sync();},
   setProduct(on:boolean){product=on;sync();},
-  report:()=>({mode,visible:root.visible&&readout.root.visible,opacity:.65,finish:"restrained cool-mist sunburst",viewingApertures:0,spindleBoreRadius:.55,z:[4.25,4.4],minuteGraduations:48,anisotropy:.32,assembly:"Moves with the motion-works/readout layer; dial attachment is illustrative."}),
+  report:()=>({mode,visible:root.visible&&readout.root.visible,opacity:face.opacity,finish:mode==="smoke"?"smoked blue sunburst":"restrained cool-mist sunburst",viewingApertures:0,spindleBoreRadius:.55,z:[4.25,4.4],minuteGraduations:48,anisotropy:.32,assembly:"Moves with the motion-works/readout layer; dial attachment is illustrative."}),
  };
 }

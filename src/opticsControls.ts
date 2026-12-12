@@ -9,7 +9,7 @@ export function createOpticsControls(getMode: () => OpticsMode, setMode: (mode: 
   const select = document.createElement("select");
   select.setAttribute("aria-label", "Crystal & rubies");
   const labels: Record<OpticsMode, string> = {
-    translucent: "Translucent rubies", opaque: "Opaque rubies", hidden: "Hide crystal",
+    translucent: "Translucent rubies", coated: "Low glare · sapphire", opaque: "Opaque rubies", hidden: "Hide crystal",
   };
   for (const mode of OPTICS_MODES) select.add(new Option(labels[mode], mode));
   select.value = getMode();
