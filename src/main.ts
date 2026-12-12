@@ -136,7 +136,7 @@ if (!app) {
 app.appendChild(renderer.domElement);
 document.documentElement.classList.add("webgl-ready");
 
-const studio = createStudio(renderer, showFinish);
+const studio = createStudio(renderer, showFinish, !publicShellRequested);
 const materials = createMaterials();
 const movement = createMovement(materials);
 const debug = createDebugOverlay(movement);
@@ -496,7 +496,6 @@ let releaseShell: ReleaseShell | null = null;
 let beatStudy: ReturnType<typeof createBeatStudy> | undefined;
 let studyReturnView: ReleaseViewId = "hero";
 let orbitEnabled = !publicShellRequested;
-if (publicShellRequested) studio.controls.autoRotate = false;
 let reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 type Phase5dCProfile =
   | "presentSettled"
@@ -689,6 +688,17 @@ const applyR1Camera = (name: R1ViewName): void => {
     studio.controls.maxDistance = authoredDistance * PUBLIC_ZOOM_OUT_SCALE;
   } else if (studio.controls.maxDistance < view.far) {
     studio.controls.maxDistance = view.far;
+  }
+  if (publicShellRequested) {
+    // Discard a previous drag's inertia before fitting the chosen camera.
+    // The first still frame must also stay exactly on its authored pose.
+    const { controls } = studio;
+    const damping = controls.enableDamping;
+    const orbit = controls.autoRotate;
+    controls.enableDamping = controls.autoRotate = false;
+    controls.update();
+    controls.enableDamping = damping;
+    controls.autoRotate = orbit;
   }
   studio.camera.position.set(...view.position);
   studio.controls.target.set(...view.target);

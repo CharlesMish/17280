@@ -34,7 +34,7 @@ export type Studio = {
   baselineEnvironment: () => THREE.Texture;
 };
 
-export function createStudio(renderer: THREE.WebGLRenderer, deferEnvironment = false): Studio {
+export function createStudio(renderer: THREE.WebGLRenderer, deferEnvironment = false, autoRotate = true): Studio {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0a0a0c);
 
@@ -72,7 +72,7 @@ export function createStudio(renderer: THREE.WebGLRenderer, deferEnvironment = f
   controls.maxDistance = 48;
   controls.maxPolarAngle = Math.PI * 0.9;
   controls.zoomSpeed = 0.7;
-  controls.autoRotate = true;
+  controls.autoRotate = autoRotate;
   controls.autoRotateSpeed = 0.32;
   controls.enablePan = true;
 
