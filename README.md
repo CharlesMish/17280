@@ -5,6 +5,7 @@ Three.js. **17280** is the movement rate: **2.4 Hz / 17,280 vibrations per hour*
 
 [Open the watch](https://charlesmish.github.io/17280/) ·
 [Inspect the movement](https://charlesmish.github.io/17280/?dial=hidden) ·
+[Study the escapement](https://charlesmish.github.io/17280/?study=balance) ·
 [Close-up studio](https://charlesmish.github.io/17280/?film=balance) ·
 [Explore the exploded view](https://charlesmish.github.io/17280/?view=r1E1Hero&explode=1)
 
@@ -20,11 +21,32 @@ boundaries of the model.
 
 ## Explore
 
-- Drag to orbit; scroll or pinch to zoom. **Hero, Front, Wearable and Rear** choose preset cameras.
+- Drag to orbit, then scroll or pinch to zoom. **Hero, Front, Wearable and Rear** choose preset cameras. The camera starts still. Select **Orbit** for automatic rotation during playback.
 - Switch between **Assembled** and **Exploded**. In Exploded, select a layer to highlight its parts.
 - **Dial** switches between the 65%-opaque cool-mist sunburst and a clear movement inspection view. The continuous dial has no viewing apertures.
 - **Crystal & rubies** offers translucent rubies, opaque rubies, or a hidden-crystal inspection view.
 - Pause motion, reset the view, or use **Space**, **Home**, and **E**. Reduced-motion preferences are respected.
+
+### Follow one oscillation
+
+Choose **Study the escapement** to look beneath the hands and upper bridges.
+**Balance** follows the hairspring, **Lever** frames the two pallet stones and
+**Train** shows the path from the gold barrel to the escape wheel. Drag the
+angle curve to pause and scrub a cycle, or use the arrows to step through
+lock, pickup, unlock, drop, impulse and the next lock on each pallet. A full
+oscillation takes about 417 ms. At the initial 1/24 speed it takes ten seconds.
+
+The curve, contact labels and moving parts all sample the same prescribed
+motion. The study temporarily hides the crystals, bezel, readout and upper
+works without changing the gear ratios or translating the parts. **Back to
+watch** or **Escape** restores the previous assembled camera at normal speed,
+keeping the selected instant and pause state. Hosted links accept
+`?study=balance`, `?study=lever` and `?study=train`.
+
+The interactive viewer uses a procedural window reflection and slate backdrop
+(`?refinement=graphite-window`). Choose `?refinement=graphite-finish` for the
+previous studio light. Static captures and the close-up studio keep their
+previous lighting defaults.
 
 The close-up studio provides six camera moves, a timeline, and controls for
 framing and filming. See [FILMING.md](FILMING.md) for deterministic PNG/MP4 export.
@@ -53,6 +75,19 @@ moving part (no browser needed):
 ```sh
 npm run audit:collisions
 ```
+
+With the local development server running and Playwright Chromium installed,
+check the escapement, reduced motion, paused rendering and mobile controls
+with `node scripts/test-beat-study.mjs`. An optional first argument sets the
+server URL. `CHROMIUM_PATH` selects an existing Chromium executable.
+
+The case-clearance audit still uses all ten sampled phases. Startup keeps only
+the first occurrence of each distinct projected coordinate and computes the
+convex hull once. It checks each projected vertex again while measuring the
+crown corridor. A 1 mm square can skip repeated edge tests only when all four
+corners lie inside the convex footprint. Boundary cells retain the exact
+per-vertex test. The paused interactive viewer keeps its last rendered frame
+until the camera, movement or presentation changes.
 
 GitHub Pages builds `dist/` from `main`. The site needs no account, database,
 backend, or external asset service at runtime. See [deployment notes](DEPLOYMENT.md).

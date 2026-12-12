@@ -109,9 +109,8 @@ export function minBoundaryDistance(a: Vec2[], b: Vec2[]): number {
   return min;
 }
 
-export function pointInConvex(p: Vec2, poly: Vec2[], eps = ACC_EPS): boolean {
+export function pointInConvex(p: Vec2, poly: Vec2[], eps = ACC_EPS, ccw = isCcw(poly)): boolean {
   const n = poly.length;
-  const ccw = isCcw(poly);
   for (let i = 0; i < n; i++) {
     const a = poly[i];
     const b = poly[(i + 1) % n];
@@ -120,6 +119,32 @@ export function pointInConvex(p: Vec2, poly: Vec2[], eps = ACC_EPS): boolean {
     if (!ccw && cross > eps) return false;
   }
   return true;
+}
+
+/**
+ * Certify whole 1 mm squares once in a dense sweep of a fixed convex
+ * footprint. Any square with a failing corner falls back to the original
+ * half-plane test at the exact vertex. No vertex is moved or rounded.
+ */
+export function makeConvexTester(poly: Vec2[]) {
+  const ccw = isCcw(poly);
+  const rows = new Map<number, Map<number, boolean>>();
+  const inside = (p: Vec2) => pointInConvex(p, poly, ACC_EPS, ccw);
+  return (p: Vec2): boolean => {
+    const x = Math.floor(p.x), y = Math.floor(p.y);
+    let row = rows.get(y);
+    if (!row) {
+      row = new Map();
+      rows.set(y, row);
+    }
+    let safe = row.get(x);
+    if (safe === undefined) {
+      safe = inside({ x, y }) && inside({ x: x + 1, y }) &&
+        inside({ x, y: y + 1 }) && inside({ x: x + 1, y: y + 1 });
+      row.set(x, safe);
+    }
+    return safe || inside(p);
+  };
 }
 
 export function containsConvex(inner: Vec2[], outer: Vec2[], eps = ACC_EPS): boolean {

@@ -22,6 +22,8 @@ export type ReleaseShellOptions = {
   onSetExploded: (exploded: boolean, reducedMotion: boolean) => void;
   onSetPaused: (paused: boolean) => void;
   onResetView: () => void;
+  onSetOrbit: (enabled: boolean) => void;
+  onEscape: () => boolean;
   onReducedMotionChange: (reducedMotion: boolean) => void;
   onSelectLayer: (id: string | null) => void;
 };
@@ -60,11 +62,18 @@ export function createReleaseShell(options: ReleaseShellOptions): ReleaseShell {
 
   const heading = document.createElement("h1");
   heading.className = "release-shell__title";
-  heading.textContent = "17280";
+  heading.setAttribute("aria-label", "17280");
+  heading.innerHTML = `<span aria-hidden="true">17&#8201;280</span>
+    <svg width="50" height="50" viewBox="-26 -26 52 52" aria-hidden="true" fill="none" stroke="currentColor">
+      <circle r="24" stroke-width="3" stroke-dasharray="0.65 2.4916"/>
+      <circle r="19.5" stroke-width="1.6"/>
+      <path d="M0 -19.5 V-4 M-16.89 9.75 L-3.46 2 M16.89 9.75 L3.46 2" stroke-width="2"/>
+      <circle r="4"/><circle r="1.1" fill="currentColor"/>
+    </svg>`;
 
   const identity = document.createElement("p");
   identity.className = "release-shell__identity";
-  identity.textContent = "2.4 Hz · 17,280 vph · two hands";
+  identity.textContent = "Two hands  /  2.4 Hz  /  17,280 vph";
 
   const viewLabel = document.createElement("p");
   viewLabel.className = "release-shell__eyebrow";
@@ -83,7 +92,7 @@ export function createReleaseShell(options: ReleaseShellOptions): ReleaseShell {
 
   const modeLabel = document.createElement("p");
   modeLabel.className = "release-shell__eyebrow";
-  modeLabel.textContent = "Assembly view";
+  modeLabel.textContent = "Assembly";
 
   const modeGroup = document.createElement("div");
   modeGroup.className = "release-shell__segment";
@@ -102,7 +111,16 @@ export function createReleaseShell(options: ReleaseShellOptions): ReleaseShell {
   pauseButton.setAttribute("aria-keyshortcuts", "Space");
   const resetButton = button("Reset view", "release-shell__button");
   resetButton.setAttribute("aria-keyshortcuts", "Home");
-  actionGroup.append(pauseButton, resetButton);
+  const orbitButton = button("Orbit", "release-shell__orbit");
+  orbitButton.title = "Rotate the camera during playback";
+  orbitButton.setAttribute("aria-pressed", "false");
+  orbitButton.addEventListener("click", () => {
+    const enabled = orbitButton.getAttribute("aria-pressed") !== "true";
+    orbitButton.setAttribute("aria-pressed", String(enabled));
+    options.onSetOrbit(enabled);
+    if (enabled && paused) choosePaused(false);
+  });
+  actionGroup.append(pauseButton, orbitButton, resetButton);
 
   const layerPanel = document.createElement("details");
   layerPanel.className = "release-shell__layers";
@@ -130,8 +148,7 @@ export function createReleaseShell(options: ReleaseShellOptions): ReleaseShell {
   const instructions = document.createElement("p");
   instructions.id = "watch-instructions";
   instructions.className = "release-shell__instructions";
-  instructions.textContent =
-    "Drag to orbit, scroll or pinch to zoom. Camera buttons choose a preset view. E changes assembly; Space pauses; Home resets.";
+  instructions.innerHTML = "Drag to orbit · Scroll or pinch to zoom<br><kbd>Space</kbd> Pause &nbsp; <kbd>E</kbd> Explode &nbsp; <kbd>Home</kbd> Reset";
   options.canvas.setAttribute("aria-describedby", instructions.id);
 
   const status = document.createElement("p");
@@ -146,8 +163,8 @@ export function createReleaseShell(options: ReleaseShellOptions): ReleaseShell {
     viewGroup,
     modeLabel,
     modeGroup,
-    actionGroup,
     layerPanel,
+    actionGroup,
     instructions,
     status,
   );
@@ -223,7 +240,7 @@ export function createReleaseShell(options: ReleaseShellOptions): ReleaseShell {
     if (event.key === "e" || event.key === "E") {
       chooseAssembly(!exploded);
     } else if (event.key === "Escape") {
-      options.onSelectLayer(null);
+      if (!options.onEscape()) options.onSelectLayer(null);
     } else if (event.code === "Space" && !(event.target instanceof HTMLButtonElement) && !(event.target instanceof HTMLElement && event.target.closest("summary"))) {
       event.preventDefault();
       choosePaused(!paused);
@@ -234,9 +251,13 @@ export function createReleaseShell(options: ReleaseShellOptions): ReleaseShell {
   });
 
   const onMotionPreference = (): void => {
+    if (media.matches) {
+      orbitButton.setAttribute("aria-pressed", "false");
+      options.onSetOrbit(false);
+    }
     options.onReducedMotionChange(media.matches);
     status.textContent = media.matches
-      ? "Reduced motion enabled. Camera rotation and assembly transitions are disabled."
+      ? "Reduced motion enabled. Motion and camera rotation paused."
       : "Reduced motion preference disabled.";
   };
   media.addEventListener("change", onMotionPreference);

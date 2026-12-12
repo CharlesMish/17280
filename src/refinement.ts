@@ -1,10 +1,11 @@
 import * as THREE from "three";
+import { createWindowLight } from "./windowLight";
 import type { ExteriorMaterials } from "./exteriorMaterials";
 import type { FinishMaterials } from "./finishMaterials";
 import type { ReadoutMaterials } from "./readoutMaterials";
 import type { StrapMaterials } from "./strapMaterials";
 
-export const REFINEMENT_STAGES = ["baseline", "materials", "final", "graphite-materials", "graphite", "graphite-finish", "graphite-sapphire"] as const;
+export const REFINEMENT_STAGES = ["baseline", "materials", "final", "graphite-materials", "graphite", "graphite-finish", "graphite-sapphire", "graphite-window"] as const;
 export type RefinementStage = typeof REFINEMENT_STAGES[number];
 export type RefinementOptics = { ior?: number; thickness?: number; specularIntensity?: number };
 
@@ -46,6 +47,7 @@ export function createRefinement(opts: {
       names.set(material, original.color.getHex() === cockColor ? "finish.cockFace.rotated" : "finish.bridgeFace.rotated");
     }
   }
+  let windowLight: ReturnType<typeof createWindowLight> | undefined;
   const environments = new Map<string, THREE.WebGLRenderTarget>();
   const getEnvironment = (graphite = false, local: "crystal" | "hero-edge" | null = null) => {
     const key = `${graphite}:${local}`;
@@ -199,19 +201,20 @@ export function createRefinement(opts: {
         }
       }
     }
-    if (stage === "graphite-finish" || stage === "graphite-sapphire") {
+    const windowMode = stage === "graphite-window";
+    if (stage === "graphite-finish" || stage === "graphite-sapphire" || windowMode) {
       // Only existing exterior highlight facets; satin faces retain the base treatment.
       for (const material of [e.polish, e.lugTerm, e.crownShoulder]) {
         material.roughness = 0.085;
         material.clearcoat = 0.10;
         material.clearcoatRoughness = 0.055;
-        if (view === "r1FinalHero") material.envMap = getEnvironment(false, "hero-edge");
+        if (!windowMode && view === "r1FinalHero") material.envMap = getEnvironment(false, "hero-edge");
       }
       for (const material of [e.sapphire, opts.sapphire]) {
         material.ior = 1.77;
         material.thickness = 0.04;
         material.specularIntensity = 0.4;
-        material.envMap = getEnvironment(false, "crystal");
+        if (!windowMode) material.envMap = getEnvironment(false, "crystal");
         if (stage === "graphite-sapphire") {
           // Preserve the base's normal-incidence F0 in linear color space,
           // while restoring the stock dielectric grazing limit (F90 = 1).
@@ -221,7 +224,17 @@ export function createRefinement(opts: {
         }
       }
     }
-    opts.scene.environment = getEnvironment(stage === "graphite");
+    if (windowMode) {
+      windowLight ??= createWindowLight(opts.renderer);
+      // A restrained red return keeps the two tiny pallet stones legible in
+      // the shadow of the balance. Restored with the other finish values.
+      opts.finish.stone.emissive.setHex(0x970c22);
+      opts.finish.stone.emissiveIntensity = .55;
+      opts.scene.environment = windowLight.radiance;
+      opts.scene.background = windowLight.backdrop;
+    } else {
+      opts.scene.environment = getEnvironment(stage === "graphite");
+    }
   };
   const reportedMean = (map: THREE.Texture | null) => {
     if (!means.has(map)) means.set(map, meanGreen(map));

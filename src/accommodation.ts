@@ -5,7 +5,7 @@ import type { MovementAssembly } from "./assembly";
 import { ACC } from "./accommodationSpec";
 import { ACC_EPS } from "./accommodationMath";
 import { createAccommodationPlan, forEachCalibreMesh, measureCalibre, type AccommodationPlan } from "./accommodationPlan";
-import { auditFiniteCorridor, auditPackaging, sweepContainment } from "./accommodationAudit";
+import { auditFiniteCorridor, auditPackaging } from "./accommodationAudit";
 import {
   buildDebug,
   buildHolder,
@@ -100,11 +100,11 @@ export function createAccommodation(opts: {
   const materials = createAccMaterials();
 
   const packAudit = auditPackaging(plan);
-  const pointContain = sweepContainment(measure.xySamples, plan.sampledSweptContour);
-  const corridorAudit = auditFiniteCorridor(plan, (visitor) => {
+  const { outside, ...corridorAudit } = auditFiniteCorridor(plan, (visitor) => {
     forEachCalibreMesh(opts.movement, opts.structure.root, opts.assembly ? opts.assembly.root : null, visitor);
   });
 
+  const pointContain = { outside, total: corridorAudit.samples };
   const root = new THREE.Group();
   root.name = "accommodation:root";
   const holder = new THREE.Group();
@@ -216,7 +216,7 @@ function contourStats(pts: { x: number; y: number }[]): { width: number; height:
 function makeReport(
   plan: AccommodationPlan,
   pack: ReturnType<typeof auditPackaging>,
-  corridorAudit: ReturnType<typeof auditFiniteCorridor>,
+  corridorAudit: Omit<ReturnType<typeof auditFiniteCorridor>, "outside">,
   pointContain: { outside: number; total: number },
 ) {
   const radial = plan.contacts.filter((c) => c.purposes.includes("radial")).length;

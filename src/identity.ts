@@ -124,6 +124,7 @@ function planarUv(mesh: THREE.Mesh, box: THREE.Box3): void {
   }
   mesh.geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
   mesh.geometry.deleteAttribute("tangent");
+  if (!mesh.geometry.getIndex() || !mesh.geometry.hasAttribute("normal")) return;
   try {
     mesh.geometry.computeTangents();
   } catch {
