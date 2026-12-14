@@ -157,6 +157,21 @@ canvas:focus-visible {
   line-height: 1.85;
 }
 .release-shell kbd { color: #ddd9cd; font-family: inherit; }
+/* Colophon: the charter's own description, set at the foot of tall desktop sidebars only. */
+.release-shell .release-shell__descriptor { display: none; }
+@media (min-width: 761px) and (min-height: 820px) {
+  .release-shell:not(.studying) .release-shell__descriptor {
+    display: block;
+    position: absolute;
+    right: clamp(1rem, 2vw, 1.75rem);
+    bottom: 1.4rem;
+    left: clamp(1rem, 2vw, 1.75rem);
+    padding-top: .9rem;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font: italic .78rem/1.55 var(--paper-type);
+  }
+}
 .release-shell__status {
   position: absolute;
   width: 1px;

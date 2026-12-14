@@ -151,6 +151,10 @@ export function createReleaseShell(options: ReleaseShellOptions): ReleaseShell {
   instructions.innerHTML = "Drag to orbit · Scroll or pinch to zoom<br><kbd>Space</kbd> Pause &nbsp; <kbd>E</kbd> Explode &nbsp; <kbd>Home</kbd> Reset";
   options.canvas.setAttribute("aria-describedby", instructions.id);
 
+  const descriptor = document.createElement("p");
+  descriptor.className = "release-shell__descriptor";
+  descriptor.textContent = "An unsigned, mechanically informed two-hand skeleton wristwatch visualization.";
+
   const status = document.createElement("p");
   status.className = "release-shell__status";
   status.setAttribute("role", "status");
@@ -166,6 +170,7 @@ export function createReleaseShell(options: ReleaseShellOptions): ReleaseShell {
     layerPanel,
     actionGroup,
     instructions,
+    descriptor,
     status,
   );
   document.body.append(shell);
