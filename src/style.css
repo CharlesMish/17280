@@ -273,9 +273,10 @@ canvas:focus-visible {
     font-size: 1.65rem;
   }
   .release-shell__title::after {
-    content: "2.4 Hz   /   17,280 vph";
-    font: .65rem ui-monospace, monospace;
-    letter-spacing: .05em;
+    content: "Two hands  /  2.4 Hz  /  17,280 vph";
+    font: .6rem ui-monospace, monospace;
+    letter-spacing: .08em;
+    text-transform: uppercase;
     color: var(--muted);
   }
   .release-shell__segment, .release-shell .beat-trigger, .release-shell__actions { margin-top: .4rem; }
