@@ -315,3 +315,11 @@ canvas:focus-visible {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* curator 2026-12-28: engraved dark-slate active tab with brass bottom rule */
+.release-shell button[aria-pressed="true"] {
+  background-color: #202831;
+  border-color: #4f5862;
+  color: var(--brass);
+  box-shadow: inset 0 -2px 0 var(--brass);
+}
