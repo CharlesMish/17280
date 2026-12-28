@@ -315,3 +315,13 @@ canvas:focus-visible {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* curator 2026-12-28: brass caliber-plate top rule above the 17280 display numeral */
+.release-shell__title {
+  padding-top: 0.7rem;
+  border-top: 1px solid rgba(227, 193, 139, 0.55);
+  letter-spacing: 0.025em;
+}
+.release-shell__status {
+  font-variant-numeric: tabular-nums;
+}
